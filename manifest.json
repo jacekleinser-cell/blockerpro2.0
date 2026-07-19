@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Ultimate Master Blocker",
+  "version": "1.0.0",
+  "description": "Complete website blocker, global gaming filter, and YouTube content manager with password protection.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "webNavigation",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Blocker Quick Menu"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
+      "js": ["youtube-filter.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

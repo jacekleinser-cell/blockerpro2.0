@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ultimate Master Blocker - Manager Tab</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f1f3f5; color: #212529; margin: 0; padding: 40px;
+    }
+    .container {
+      max-width: 800px; margin: 0 auto; background: white; padding: 32px;
+      border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    h1, h2, h3 { color: #1a1d20; margin-top: 0; }
+    
+    /* Lock Screen */
+    #lock-section { text-align: center; padding: 60px 0; }
+    #lock-section input {
+      padding: 10px 14px; font-size: 16px; border: 1px solid #ced4da;
+      border-radius: 6px; width: 250px; margin-right: 8px;
+    }
+    
+    /* Dashboard */
+    #dashboard-section { display: none; }
+    .card {
+      background: #f8f9fa; border: 1px solid #e9ecef; padding: 20px;
+      border-radius: 8px; margin-bottom: 24px;
+    }
+    .row { display: flex; gap: 10px; margin-bottom: 16px; }
+    input[type="text"], input[type="password"] {
+      flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 14px;
+    }
+    .btn {
+      padding: 10px 18px; border: none; border-radius: 6px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; font-size: 14px;
+    }
+    .btn-primary { background-color: #0d6efd; color: white; }
+    .btn-primary:hover { background-color: #0b5ed7; }
+    .btn-danger { background-color: #dc3545; color: white; }
+    .btn-danger:hover { background-color: #bb2d3b; }
+    .btn-success { background-color: #198754; color: white; }
+    .btn-success:hover { background-color: #157347; }
+    .btn-secondary { background-color: #6c757d; color: white; }
+    
+    /* Search & Lists */
+    .search-box { width: 100%; margin-bottom: 12px; box-sizing: border-box; }
+    ul { list-style: none; padding: 0; margin: 0; max-height: 200px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 6px; background: white; }
+    li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-bottom: 1px solid #f1f3f5; font-size: 14px;
+    }
+    li:last-child { border-bottom: none; }
+    .remove-btn {
+      background: none; border: none; color: #dc3545; font-weight: bold;
+      cursor: pointer; font-size: 16px;
+    }
+    .toggle-group { display: flex; gap: 24px; margin-bottom: 20px; }
+    .toggle-label { font-weight: bold; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .data-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    
+    <!-- LOCK SCREEN -->
+    <div id="lock-section">
+      <h1>🔒 Manager Tab Locked</h1>
+      <p>Please enter your master password to access configuration settings.</p>
+      <div style="margin-top: 20px;">
+        <input type="password" id="manager-pass-input" placeholder="Enter password...">
+        <button class="btn btn-primary" id="manager-unlock-btn">Unlock</button>
+      </div>
+      <p id="manager-error" style="color: #dc3545; display: none; margin-top: 12px;">Incorrect Password!</p>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard-section">
+      <h1>⚙️ Ultimate Master Blocker Dashboard</h1>
+      
+      <!-- Master Toggles -->
+      <div class="card">
+        <h3>Master Controls</h3>
+        <div class="toggle-group">
+          <label class="toggle-label">
+            <input type="checkbox" id="opt-master-toggle"> Master Enable All Blocking
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="opt-game-toggle"> Global Gaming Filter
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="opt-yt-toggle"> YouTube Content Filter
+          </label>
+        </div>
+      </div>
+
+      <!-- Website Blocker -->
+      <div class="card">
+        <h3>🚫 Blocked Websites</h3>
+        <div class="row">
+          <input type="text" id="new-site-input" placeholder="e.g., facebook.com, reddit.com">
+          <button class="btn btn-primary" id="add-site-btn">Add Domain</button>
+        </div>
+        <input type="text" id="site-search-input" class="search-box" placeholder="🔍 Search blocked sites...">
+        <ul id="blocked-sites-list"></ul>
+      </div>
+
+      <!-- YouTube Channel Blocker -->
+      <div class="card">
+        <h3>📺 Blocked YouTube Channels & Keywords</h3>
+        <div class="row">
+          <input type="text" id="new-yt-input" placeholder="e.g., PewDiePie, IGN, Fortnite">
+          <button class="btn btn-primary" id="add-yt-btn">Add Rule</button>
+        </div>
+        <ul id="blocked-yt-list"></ul>
+      </div>
+
+      <!-- Security & Password -->
+      <div class="card">
+        <h3>🔑 Security Settings</h3>
+        <div class="row">
+          <input type="password" id="new-pass-input" placeholder="Set new master password (leave blank to remove)">
+          <button class="btn btn-success" id="save-pass-btn">Update Password</button>
+        </div>
+        <span id="pass-save-msg" style="color: #198754; font-size: 13px; display: none;">Password updated successfully!</span>
+      </div>
+
+      <!-- Data Management -->
+      <div class="card">
+        <h3>💾 Data Management</h3>
+        <p style="font-size: 13px; color: #6c757d; margin-bottom: 16px;">
+          Save your configurations to a file, restore from a previous backup, or wipe all settings.
+        </p>
+        <div class="data-buttons">
+          <button class="btn btn-success" id="export-data-btn">📤 Export / Save Data</button>
+          <button class="btn btn-primary" id="import-data-btn">📥 Upload / Import Data</button>
+          <input type="file" id="file-uploader" style="display: none;" accept=".json">
+          <button class="btn btn-danger" id="delete-data-btn">🗑️ Delete All Data & Reset</button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>
