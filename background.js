@@ -1,53 +1,65 @@
-// background.js
-
-// Pre-packaged Global Gaming Domains
-const GLOBAL_GAMING_DOMAINS = [
-  "roblox.com", "twitch.tv", "steampowered.com", "epicgames.com",
-  "ea.com", "ign.com", "gamespot.com", "poki.com", "miniclip.com",
-  "crazygames.com", "chess.com", "riotgames.com", "blizzard.com",
-  "gog.com", "xbox.com", "playstation.com", "nintendo.com"
+// Common gaming domains for the Global Gaming Filter
+const GAMING_DOMAINS = [
+  "roblox.com", "steampowered.com", "steamcommunity.com", 
+  "epicgames.com", "twitch.tv", "poki.com", "crazygames.com", 
+  "ign.com", "kotaku.com", "itch.io", "armorgames.com", 
+  "kongregate.com", "miniclip.com"
 ];
 
-chrome.webNavigation.onBeforeNavigate.addListener((details) => {
-  // Only check top-level main frame navigation
-  if (details.frameId !== 0 || !details.url.startsWith("http")) return;
+function logToActivity(type, id) {
+  chrome.storage.local.get({ recentActivity: [] }, (data) => {
+    let logs = data.recentActivity;
+    logs = logs.filter(log => log.id.toLowerCase() !== id.toLowerCase());
+    logs.unshift({ type: type, id: id, time: Date.now() });
+    if (logs.length > 20) logs.pop();
+    chrome.storage.local.set({ recentActivity: logs });
+  });
+}
 
-  try {
-    const url = new URL(details.url);
-    const hostname = url.hostname.replace(/^www\./, "").toLowerCase();
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if ((changeInfo.status === 'loading' || changeInfo.status === 'complete') && tab.url) {
+    try {
+      const urlObj = new URL(tab.url);
+      if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") return;
 
-    // Ignore extension pages
-    if (url.protocol === "chrome-extension:") return;
+      let domain = urlObj.hostname.replace(/^www\./, "").toLowerCase();
 
-    chrome.storage.local.get({
-      masterEnabled: true,
-      gameFilterEnabled: true,
-      blockedSites: []
-    }, (data) => {
-      if (!data.masterEnabled) return;
+      chrome.storage.local.get({
+        masterEnabled: true,
+        gameFilterEnabled: true,
+        blockedSites: []
+      }, (data) => {
+        if (chrome.runtime.lastError) return;
+        if (!data.masterEnabled) return;
 
-      let isBlocked = false;
+        const blockedList = data.blockedSites.map(s => s.toLowerCase().trim());
 
-      // 1. Check Custom Blocked Sites
-      if (data.blockedSites.some(site => hostname.includes(site.toLowerCase()))) {
-        isBlocked = true;
-      }
+        const isSiteBlocked = blockedList.some(blockedDomain => 
+          domain === blockedDomain || domain.endsWith("." + blockedDomain)
+        );
 
-      // 2. Check Global Gaming Filter
-      if (!isBlocked && data.gameFilterEnabled) {
-        if (GLOBAL_GAMING_DOMAINS.some(domain => hostname.includes(domain))) {
-          isBlocked = true;
+        const isGameBlocked = data.gameFilterEnabled && GAMING_DOMAINS.some(gameDomain => 
+          domain === gameDomain || domain.endsWith("." + gameDomain)
+        );
+
+        if (isSiteBlocked || isGameBlocked) {
+          const blockedPageUrl = chrome.runtime.getURL("blocked.html") + "?url=" + encodeURIComponent(tab.url);
+          if (!tab.url.startsWith(chrome.runtime.getURL("blocked.html"))) {
+            chrome.tabs.update(tabId, { url: blockedPageUrl });
+          }
+          return;
         }
-      }
 
-      // Redirect if blocked
-      if (isBlocked) {
-        const redirectUrl = chrome.runtime.getURL("blocked.html") + 
-          "?url=" + encodeURIComponent(details.url);
-        chrome.tabs.update(details.tabId, { url: redirectUrl });
-      }
-    });
-  } catch (err) {
-    console.error("Error parsing URL in background script:", err);
+        if (changeInfo.status === 'complete' && !domain.includes("youtube.com")) {
+          logToActivity('site', domain);
+        }
+      });
+    } catch (e) {}
+  }
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message.type === "LOG_YOUTUBE" && message.channel) {
+    logToActivity('youtube', message.channel);
   }
 });

@@ -1,203 +1,187 @@
-// options.js
-
 document.addEventListener("DOMContentLoaded", () => {
-  const lockSection = document.getElementById("lock-section");
-  const dashboardSection = document.getElementById("dashboard-section");
-  const passInput = document.getElementById("manager-pass-input");
-  const unlockBtn = document.getElementById("manager-unlock-btn");
-  const errorMsg = document.getElementById("manager-error");
+  // --- CUSTOM FACE ID SYSTEM ---
+  const lockScreen = document.getElementById("face-lock-screen");
+  const mainDashboard = document.getElementById("main-dashboard");
+  const video = document.getElementById('video');
+  const statusEl = document.getElementById('face-status');
+  const setupBtn = document.getElementById('setup-face-btn');
+  const scanBtn = document.getElementById('scan-face-btn');
+  const controlsDiv = document.getElementById('face-controls');
 
-  const optMasterToggle = document.getElementById("opt-master-toggle");
-  const optGameToggle = document.getElementById("opt-game-toggle");
-  const optYtToggle = document.getElementById("opt-yt-toggle");
-
-  const newSiteInput = document.getElementById("new-site-input");
-  const addSiteBtn = document.getElementById("add-site-btn");
-  const siteSearchInput = document.getElementById("site-search-input");
-  const blockedSitesList = document.getElementById("blocked-sites-list");
-
-  const newYtInput = document.getElementById("new-yt-input");
-  const addYtBtn = document.getElementById("add-yt-btn");
-  const blockedYtList = document.getElementById("blocked-yt-list");
-
-  const newPassInput = document.getElementById("new-pass-input");
-  const savePassBtn = document.getElementById("save-pass-btn");
-  const passSaveMsg = document.getElementById("pass-save-msg");
-
-  const exportBtn = document.getElementById("export-data-btn");
-  const importBtn = document.getElementById("import-data-btn");
-  const fileUploader = document.getElementById("file-uploader");
-  const deleteDataBtn = document.getElementById("delete-data-btn");
-
-  let currentBlockedSites = [];
-  let currentBlockedYt = [];
-
-  // 1. AUTHENTICATION CHECK
-  chrome.storage.local.get({
-    savedPassword: "",
-    masterEnabled: true,
-    gameFilterEnabled: true,
-    ytFilterEnabled: true,
-    blockedSites: [],
-    blockedYtChannels: ["ign", "gamespot", "pewdiepie"]
-  }, (data) => {
-    if (!data.savedPassword || data.savedPassword.trim() === "") {
-      unlockDashboard(data);
-    } else {
-      passInput.focus();
-    }
-
-    unlockBtn.addEventListener("click", () => verifyPass(data));
-    passInput.addEventListener("keypress", (e) => {
-      if (e.key === "Enter") verifyPass(data);
+  // Load Models
+  if (typeof faceapi !== 'undefined') {
+    Promise.all([
+      faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+      faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+      faceapi.nets.ssdMobilenetv1.loadFromUri('/models')
+    ]).then(startVideo).catch(() => {
+      statusEl.innerText = "Error loading Face ID models. Ensure '/models' folder exists.";
     });
-  });
-
-  function verifyPass(data) {
-    if (passInput.value === data.savedPassword) {
-      errorMsg.style.display = "none";
-      unlockDashboard(data);
-    } else {
-      errorMsg.style.display = "block";
-      passInput.value = "";
-      passInput.focus();
-    }
+  } else {
+    statusEl.innerText = "face-api.min.js missing!";
   }
 
-  function unlockDashboard(data) {
-    lockSection.style.display = "none";
-    dashboardSection.style.display = "block";
-
-    optMasterToggle.checked = data.masterEnabled;
-    optGameToggle.checked = data.gameFilterEnabled;
-    optYtToggle.checked = data.ytFilterEnabled;
-
-    currentBlockedSites = data.blockedSites;
-    currentBlockedYt = data.blockedYtChannels;
-
-    renderSites(currentBlockedSites);
-    renderYt(currentBlockedYt);
-  }
-
-  // 2. TOGGLE CONTROLS
-  optMasterToggle.addEventListener("change", (e) => chrome.storage.local.set({ masterEnabled: e.target.checked }));
-  optGameToggle.addEventListener("change", (e) => chrome.storage.local.set({ gameFilterEnabled: e.target.checked }));
-  optYtToggle.addEventListener("change", (e) => chrome.storage.local.set({ ytFilterEnabled: e.target.checked }));
-
-  // 3. BLOCKED SITES MANAGEMENT
-  function renderSites(sites) {
-    blockedSitesList.innerHTML = "";
-    sites.forEach((site, index) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<span>${site}</span> <button class="remove-btn" data-index="${index}">×</button>`;
-      blockedSitesList.appendChild(li);
-    });
-
-    document.querySelectorAll("#blocked-sites-list .remove-btn").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        const idx = e.target.dataset.index;
-        currentBlockedSites.splice(idx, 1);
-        chrome.storage.local.set({ blockedSites: currentBlockedSites }, () => renderSites(currentBlockedSites));
-      });
-    });
-  }
-
-  addSiteBtn.addEventListener("click", () => {
-    const site = newSiteInput.value.trim().toLowerCase().replace(/^www\./, "");
-    if (site && !currentBlockedSites.includes(site)) {
-      currentBlockedSites.push(site);
-      chrome.storage.local.set({ blockedSites: currentBlockedSites }, () => {
-        newSiteInput.value = "";
-        renderSites(currentBlockedSites);
-      });
-    }
-  });
-
-  siteSearchInput.addEventListener("input", (e) => {
-    const term = e.target.value.toLowerCase();
-    const filtered = currentBlockedSites.filter(site => site.toLowerCase().includes(term));
-    renderSites(filtered);
-  });
-
-  // 4. YOUTUBE RULES MANAGEMENT
-  function renderYt(channels) {
-    blockedYtList.innerHTML = "";
-    channels.forEach((ch, index) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<span>${ch}</span> <button class="remove-btn" data-index="${index}">×</button>`;
-      blockedYtList.appendChild(li);
-    });
-
-    document.querySelectorAll("#blocked-yt-list .remove-btn").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        const idx = e.target.dataset.index;
-        currentBlockedYt.splice(idx, 1);
-        chrome.storage.local.set({ blockedYtChannels: currentBlockedYt }, () => renderYt(currentBlockedYt));
-      });
-    });
-  }
-
-  addYtBtn.addEventListener("click", () => {
-    const ch = newYtInput.value.trim();
-    if (ch && !currentBlockedYt.includes(ch)) {
-      currentBlockedYt.push(ch);
-      chrome.storage.local.set({ blockedYtChannels: currentBlockedYt }, () => {
-        newYtInput.value = "";
-        renderYt(currentBlockedYt);
-      });
-    }
-  });
-
-  // 5. SECURITY / PASSWORD
-  savePassBtn.addEventListener("click", () => {
-    const newPass = newPassInput.value;
-    chrome.storage.local.set({ savedPassword: newPass }, () => {
-      newPassInput.value = "";
-      passSaveMsg.style.display = "inline";
-      setTimeout(() => { passSaveMsg.style.display = "none"; }, 3000);
-    });
-  });
-
-  // 6. DATA MANAGEMENT (EXPORT, IMPORT, DELETE)
-  exportBtn.addEventListener("click", () => {
-    chrome.storage.local.get(null, (allData) => {
-      const blob = new Blob([JSON.stringify(allData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "master-blocker-backup.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-  });
-
-  importBtn.addEventListener("click", () => fileUploader.click());
-
-  fileUploader.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const importedData = JSON.parse(event.target.result);
-        chrome.storage.local.set(importedData, () => {
-          alert("Data successfully imported! Relocking dashboard to verify new settings.");
-          location.reload();
+  function startVideo() {
+    navigator.mediaDevices.getUserMedia({ video: {} })
+      .then(stream => {
+        video.srcObject = stream;
+        video.style.display = 'block';
+        controlsDiv.style.display = 'flex';
+        statusEl.innerText = "Camera Active.";
+        
+        chrome.storage.local.get(['savedFaceDescriptor'], (data) => {
+          if (data.savedFaceDescriptor) {
+            scanBtn.style.display = 'block';
+          } else {
+            statusEl.innerText = "No face registered. Set up your Face ID.";
+            setupBtn.style.display = 'block';
+          }
         });
-      } catch (err) {
-        alert("Error importing data: Invalid JSON file.");
-      }
-    };
-    reader.readAsText(file);
+      })
+      .catch(err => {
+        statusEl.innerText = "Camera permission denied.";
+      });
+  }
+
+  setupBtn.addEventListener('click', async () => {
+    statusEl.innerText = "Scanning face... Hold still.";
+    const detections = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+    
+    if (detections) {
+      const descriptorArray = Array.from(detections.descriptor);
+      chrome.storage.local.set({ savedFaceDescriptor: descriptorArray }, () => {
+        statusEl.innerText = "Face Registered! You can now unlock.";
+        setupBtn.style.display = 'none';
+        scanBtn.style.display = 'block';
+      });
+    } else {
+      statusEl.innerText = "No face detected. Ensure good lighting.";
+    }
   });
 
-  deleteDataBtn.addEventListener("click", () => {
-    if (confirm("Are you sure you want to wipe all settings, blocked sites, and passwords? This cannot be undone.")) {
-      chrome.storage.local.clear(() => {
-        alert("All extension data deleted and reset to factory defaults.");
-        location.reload();
-      });
+  scanBtn.addEventListener('click', async () => {
+    statusEl.innerText = "Verifying identity...";
+    chrome.storage.local.get(['savedFaceDescriptor'], async (data) => {
+      if (!data.savedFaceDescriptor) return;
+
+      const savedDescriptor = new Float32Array(data.savedFaceDescriptor);
+      const currentDetections = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+      
+      if (currentDetections) {
+        const distance = faceapi.euclideanDistance(savedDescriptor, currentDetections.descriptor);
+        if (distance < 0.6) {
+          unlockDashboard();
+        } else {
+          statusEl.innerText = "Access Denied. Face does not match.";
+        }
+      } else {
+        statusEl.innerText = "Face not found. Look at the camera.";
+      }
+    });
+  });
+
+  // Fallback Password
+  document.getElementById('fallback-unlock-btn').addEventListener('click', () => {
+    if (document.getElementById('fallback-password').value === "admin") {
+      unlockDashboard();
     }
+  });
+
+  function unlockDashboard() {
+    lockScreen.style.display = "none";
+    mainDashboard.style.display = "block";
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(track => track.stop());
+    }
+    renderAllLists();
+  }
+
+  // --- STANDARD DASHBOARD LOGIC ---
+  const sitesListEl = document.getElementById("sites-list");
+  const ytListEl = document.getElementById("yt-list");
+  const loggerListEl = document.getElementById("logger-list");
+
+  const siteInput = document.getElementById("site-input");
+  const ytInput = document.getElementById("yt-input");
+
+  function cleanSiteInput(input) {
+    let clean = input.toLowerCase().trim();
+    clean = clean.replace(/^(https?:\/\/)?(www\.)?/, '');
+    return clean.split('/')[0].split('?')[0];
+  }
+
+  function renderAllLists() {
+    chrome.storage.local.get({ blockedSites: [], blockedYtChannels: [], recentActivity: [] }, (data) => {
+      sitesListEl.innerHTML = "";
+      data.blockedSites.forEach((site, index) => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `<span>${site}</span> <button class="remove-btn" data-type="site" data-index="${index}">Remove</button>`;
+        sitesListEl.appendChild(div);
+      });
+
+      ytListEl.innerHTML = "";
+      data.blockedYtChannels.forEach((yt, index) => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `<span>${yt}</span> <button class="remove-btn" data-type="yt" data-index="${index}">Remove</button>`;
+        ytListEl.appendChild(div);
+      });
+
+      loggerListEl.innerHTML = data.recentActivity.map(log => 
+        `<div style="padding:10px; border-bottom:1px solid #eee;"><strong>${log.type}:</strong> ${log.id}</div>`
+      ).join('');
+
+      document.querySelectorAll(".remove-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const type = e.target.getAttribute("data-type");
+          const index = parseInt(e.target.getAttribute("data-index"));
+          removeItem(type, index);
+        });
+      });
+    });
+  }
+
+  function addItem(type, rawValue) {
+    if (!rawValue) return;
+    chrome.storage.local.get({ blockedSites: [], blockedYtChannels: [] }, (data) => {
+      if (type === 'site') {
+        const clean = cleanSiteInput(rawValue);
+        chrome.storage.local.set({ blockedSites: [...data.blockedSites, clean] }, renderAllLists);
+        siteInput.value = "";
+      } else if (type === 'yt') {
+        chrome.storage.local.set({ blockedYtChannels: [...data.blockedYtChannels, rawValue.trim()] }, renderAllLists);
+        ytInput.value = "";
+      }
+    });
+  }
+
+  function removeItem(type, index) {
+    chrome.storage.local.get({ blockedSites: [], blockedYtChannels: [] }, (data) => {
+      if (type === 'site') data.blockedSites.splice(index, 1);
+      if (type === 'yt') data.blockedYtChannels.splice(index, 1);
+      chrome.storage.local.set(data, renderAllLists);
+    });
+  }
+
+  document.getElementById("add-site-btn").addEventListener("click", () => addItem('site', siteInput.value));
+  document.getElementById("add-yt-btn").addEventListener("click", () => addItem('yt', ytInput.value));
+  
+  const sidebar = document.getElementById("logger-sidebar");
+  const overlay = document.getElementById("sidebar-overlay");
+  
+  document.getElementById("open-logger-btn").addEventListener("click", () => {
+    sidebar.classList.add("open");
+    overlay.style.display = "block";
+  });
+  
+  document.getElementById("close-logger-btn").addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    overlay.style.display = "none";
+  });
+  
+  overlay.addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    overlay.style.display = "none";
   });
 });

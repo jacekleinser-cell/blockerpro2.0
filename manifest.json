@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ultimate Master Blocker",
   "version": "1.0.0",
-  "description": "Complete website blocker, global gaming filter, and YouTube content manager with password protection.",
+  "description": "Complete website blocker, global gaming filter, and YouTube content manager with custom Face ID.",
   "permissions": [
     "storage",
     "tabs",
@@ -22,8 +22,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
-      "js": ["youtube-filter.js"],
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtube.com/*"
+      ],
+      "js": [
+        "youtube-filter.js"
+      ],
       "run_at": "document_end"
     }
   ]

@@ -5,136 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Blocker Quick Menu</title>
   <style>
-    body {
-      width: 320px; margin: 0; padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f8f9fa; color: #212529;
-    }
-    #lock-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 20px 0; text-align: center;
-    }
-    #lock-screen h2 { font-size: 16px; margin: 0 0 8px 0; }
-    #lock-screen p { font-size: 12px; color: #6c757d; margin: 0 0 16px 0; }
-    .password-input-group { display: flex; width: 100%; gap: 8px; }
-    #popup-pass-input {
-      flex: 1; padding: 8px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 13px;
-    }
-    #popup-pass-input:focus { outline: none; border-color: #0d6efd; }
-    #unlock-btn {
-      padding: 8px 14px; background-color: #0d6efd; color: white; border: none;
-      border-radius: 6px; font-weight: 600; cursor: pointer;
-    }
-    #unlock-error { color: #dc3545; font-size: 12px; margin-top: 10px; display: none; }
+    body { width: 320px; margin: 0; padding: 16px; font-family: sans-serif; background-color: #f8f9fa; }
+    #lock-screen { display: flex; flex-direction: column; align-items: center; padding: 20px 0; }
+    #popup-pass-input { width: 100%; padding: 8px; margin-bottom: 10px; }
+    #unlock-btn { padding: 8px 14px; background-color: #0d6efd; color: white; border: none; cursor: pointer; width: 100%; }
     #main-content { display: none; }
-    .header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #e9ecef;
-    }
-    .header h1 { font-size: 16px; margin: 0; color: #1a1d20; }
-    .status-badge {
-      font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 12px;
-      background-color: #d1e7dd; color: #0f5132;
-    }
-    .status-badge.disabled { background-color: #f8d7da; color: #842029; }
-    .section {
-      background: #ffffff; padding: 12px; border-radius: 8px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 12px;
-    }
-    .site-info { font-size: 13px; margin-bottom: 10px; word-break: break-all; color: #495057; }
-    .btn {
-      width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: 600;
-      font-size: 13px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px;
-    }
+    .section { background: white; padding: 12px; margin-bottom: 12px; border-radius: 8px; }
+    .btn { width: 100%; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
     .btn-danger { background-color: #dc3545; color: white; }
-    .btn-danger:hover { background-color: #bb2d3b; }
     .btn-warning { background-color: #fd7e14; color: white; }
-    .btn-warning:hover { background-color: #e36a00; }
-    .btn:disabled { background-color: #6c757d; cursor: not-allowed; }
     .btn-primary { background-color: #0d6efd; color: white; }
-    .btn-primary:hover { background-color: #0b5ed7; }
-    .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
-    .toggle-row:not(:last-child) { border-bottom: 1px solid #f1f3f5; }
-    .toggle-label { font-size: 13px; font-weight: 500; }
-    .switch { position: relative; display: inline-block; width: 40px; height: 22px; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider {
-      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-      background-color: #ced4da; transition: .2s; border-radius: 22px;
-    }
-    .slider:before {
-      position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px;
-      background-color: white; transition: .2s; border-radius: 50%;
-    }
-    input:checked + .slider { background-color: #198754; }
-    input:checked + .slider:before { transform: translateX(18px); }
-    .footer { margin-top: 16px; }
+    .toggle-row { display: flex; justify-content: space-between; padding: 8px 0; }
   </style>
 </head>
 <body>
-
   <div id="lock-screen">
     <h2>🔒 Blocker Locked</h2>
-    <p>Enter your password to access quick controls.</p>
-    <div class="password-input-group">
-      <input type="password" id="popup-pass-input" placeholder="Password...">
-      <button id="unlock-btn">Unlock</button>
-    </div>
-    <div id="unlock-error">Incorrect password</div>
+    <input type="password" id="popup-pass-input" placeholder="Password...">
+    <button id="unlock-btn">Unlock</button>
   </div>
-
   <div id="main-content">
-    <div class="header">
-      <h1>🛡️ Quick Menu</h1>
-      <span id="status-badge" class="status-badge">Active</span>
-    </div>
-
-    <!-- Website Blocker Section -->
     <div class="section">
-      <div class="site-info">
-        Current site: <strong id="current-domain">Loading...</strong>
-      </div>
-      <button id="block-site-btn" class="btn btn-danger">🚫 Block This Site</button>
+      Current site: <strong id="current-domain">Loading...</strong>
+      <button id="block-site-btn" class="btn btn-danger" style="margin-top: 10px;">🚫 Block Site</button>
     </div>
-
-    <!-- NEW: YouTube Channel Blocker Section -->
     <div class="section" id="yt-section" style="display: none;">
-      <div class="site-info">
-        YouTuber: <strong id="current-youtuber">Detecting...</strong>
-      </div>
-      <button id="block-yt-btn" class="btn btn-warning">🚫 Block This YouTuber</button>
+      YouTuber: <strong id="current-youtuber">Detecting...</strong>
+      <button id="block-yt-btn" class="btn btn-warning" style="margin-top: 10px;">🚫 Block YouTuber</button>
     </div>
-
-    <!-- Toggles Section -->
-    <div class="section">
-      <div class="toggle-row">
-        <span class="toggle-label">Master Enable</span>
-        <label class="switch">
-          <input type="checkbox" id="master-toggle" checked>
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="toggle-row">
-        <span class="toggle-label">Global Game Filter</span>
-        <label class="switch">
-          <input type="checkbox" id="game-filter-toggle">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="toggle-row">
-        <span class="toggle-label">YouTube Filter</span>
-        <label class="switch">
-          <input type="checkbox" id="yt-filter-toggle">
-          <span class="slider"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="footer">
-      <button id="open-manager-btn" class="btn btn-primary">⚙️ Open Manager Tab</button>
-    </div>
+    <button id="open-manager-btn" class="btn btn-primary">⚙️ Open Manager Tab</button>
   </div>
-
   <script src="popup.js"></script>
 </body>
 </html>

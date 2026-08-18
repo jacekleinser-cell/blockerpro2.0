@@ -1,15 +1,12 @@
-// youtube-filter.js
-
 const DEFAULT_GAMING_KEYWORDS = [
   "gameplay", "walkthrough", "playthrough", "speedrun", "fortnite",
   "roblox", "minecraft", "valorant", "league of legends", "call of duty"
 ];
 
+let lastLoggedChannel = ""; 
+
 function scrubYouTube() {
-  // SAFETY CHECK: If the extension was reloaded/updated, silently stop to prevent errors
-  if (!chrome.runtime || !chrome.runtime.id) {
-    return;
-  }
+  if (!chrome.runtime || !chrome.runtime.id) return;
 
   try {
     chrome.storage.local.get({
@@ -19,11 +16,9 @@ function scrubYouTube() {
       blockedYtChannels: [],
       customKeywords: []
     }, (data) => {
-      // Catch runtime errors if the extension context died during the fetch
       if (chrome.runtime.lastError) return;
       if (!data.masterEnabled || !data.ytFilterEnabled) return;
 
-      // Combine custom keywords with default gaming keywords if game filter is on
       let activeKeywords = [...data.customKeywords];
       if (data.gameFilterEnabled) {
         activeKeywords = activeKeywords.concat(DEFAULT_GAMING_KEYWORDS);
@@ -31,13 +26,13 @@ function scrubYouTube() {
       activeKeywords = activeKeywords.map(k => k.toLowerCase());
       const blockedChannels = data.blockedYtChannels.map(c => c.toLowerCase());
 
-      // 1. If currently inside a Watch Page, check video details directly
       if (window.location.pathname === "/watch") {
         const titleEl = document.querySelector("h1.ytd-watch-metadata, .title.ytd-video-primary-info-renderer");
-        const channelEl = document.querySelector("#channel-name a, .ytd-channel-name a");
+        const channelEl = document.querySelector("ytd-video-owner-renderer #channel-name a, #owner #channel-name a");
 
         const titleText = titleEl ? titleEl.textContent.toLowerCase() : "";
-        const channelText = channelEl ? channelEl.textContent.toLowerCase() : "";
+        const originalChannelName = channelEl ? channelEl.textContent.trim() : "";
+        const channelText = originalChannelName.toLowerCase();
 
         const hitsKeyword = activeKeywords.some(kw => kw && titleText.includes(kw));
         const hitsChannel = blockedChannels.some(ch => ch && channelText.includes(ch));
@@ -46,14 +41,18 @@ function scrubYouTube() {
           window.location.href = chrome.runtime.getURL("blocked.html") + "?url=" + encodeURIComponent(window.location.href);
           return;
         }
+
+        if (originalChannelName && lastLoggedChannel !== originalChannelName) {
+          chrome.runtime.sendMessage({ type: "LOG_YOUTUBE", channel: originalChannelName });
+          lastLoggedChannel = originalChannelName;
+        }
+      } else {
+        lastLoggedChannel = "";
       }
 
-      // 2. Scrub Video Cards from Homepage, Recommendations, and Search
       const videoSelectors = [
-        "ytd-rich-item-renderer",
-        "ytd-video-renderer",
-        "ytd-grid-video-renderer",
-        "ytd-compact-video-renderer"
+        "ytd-rich-item-renderer", "ytd-video-renderer",
+        "ytd-grid-video-renderer", "ytd-compact-video-renderer"
       ];
 
       const cards = document.querySelectorAll(videoSelectors.join(", "));
@@ -61,7 +60,7 @@ function scrubYouTube() {
         if (card.dataset.scrubbed === "true") return;
 
         const titleEl = card.querySelector("#video-title");
-        const channelEl = card.querySelector("#channel-name, .ytd-channel-name");
+        const channelEl = card.querySelector("#channel-name a, .ytd-channel-name a");
 
         const titleText = titleEl ? titleEl.textContent.toLowerCase() : "";
         const channelText = channelEl ? channelEl.textContent.toLowerCase() : "";
@@ -75,11 +74,8 @@ function scrubYouTube() {
         }
       });
     });
-  } catch (e) {
-    // Silently ignore context invalidation errors
-  }
+  } catch (e) {}
 }
 
-// Run scanner immediately and listen for YouTube's dynamic page updates
 scrubYouTube();
 setInterval(scrubYouTube, 1500);
